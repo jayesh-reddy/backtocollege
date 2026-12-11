@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Build outputs
+dist/
+client/dist/
+*.tsbuildinfo
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & local uploaded media
+server/data/
+server/uploads/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
