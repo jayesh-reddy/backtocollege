@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import {
   Bookmark,
+  Cloud,
   Compass,
   Filter,
   Grid3X3,
+  HardDrive,
   Music,
   PlayCircle,
   Search,
@@ -12,6 +14,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import type { SyncTransport } from '../../api/client';
 import type { CameraMode, MemoryFilters } from '../../types/memory';
 
 interface TopHudProps {
@@ -22,6 +25,7 @@ interface TopHudProps {
   savedCount: number;
   isMusicOn: boolean;
   studentModeRegNo: string | null;
+  transport: SyncTransport | null;
   onChangeCameraMode: (mode: CameraMode) => void;
   onUpdateFilters: (next: Partial<MemoryFilters>) => void;
   onLookupRegisterNumber: (regNo: string) => void;
@@ -29,6 +33,7 @@ interface TopHudProps {
   onOpenSaved: () => void;
   onToggleMusic: () => void;
   onOpenUpload: () => void;
+  onOpenCloudSetup: () => void;
   onReturnToPortal: () => void;
 }
 
@@ -40,6 +45,7 @@ export function TopHud({
   savedCount,
   isMusicOn,
   studentModeRegNo,
+  transport,
   onChangeCameraMode,
   onUpdateFilters,
   onLookupRegisterNumber,
@@ -47,6 +53,7 @@ export function TopHud({
   onOpenSaved,
   onToggleMusic,
   onOpenUpload,
+  onOpenCloudSetup,
   onReturnToPortal,
 }: TopHudProps) {
   const [regQuery, setRegQuery] = useState('');
@@ -184,6 +191,20 @@ export function TopHud({
             title={isMusicOn ? 'Mute nostalgic ambient music' : 'Play nostalgic ambient music'}
           >
             {isMusicOn ? <Music className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCloudSetup}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+              transport === 'browser'
+                ? 'border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+            }`}
+            title={transport === 'browser' ? 'Setup multi-device cloud sync' : 'Multi-device cloud sync active'}
+          >
+            {transport === 'browser' ? <HardDrive className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
+            <span className="hidden xl:inline">{transport === 'browser' ? 'Enable Sync' : 'Cloud Sync'}</span>
           </button>
 
           <button
