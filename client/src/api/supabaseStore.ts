@@ -1,14 +1,47 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { FeedbackComment, MemoryItem, Reactions, UploaderChapter } from '../types/memory';
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const DEFAULT_SUPABASE_URL = 'https://mifesxmhosybydcqoibi.supabase.co';
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_9ED1fHeTzhBQXZhxqVxVmQ_nMemhwYA';
+
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, '');
+const SUPABASE_ANON_KEY =
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  DEFAULT_SUPABASE_PUBLISHABLE_KEY;
 const STORAGE_BUCKET = import.meta.env.VITE_SUPABASE_STORAGE_BUCKET || 'college-memories';
 
 let client: SupabaseClient | null = null;
+let schemaReadyPromise: Promise<boolean> | null = null;
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+}
+
+export function isSupabaseExplicitlyConfigured(): boolean {
+  return Boolean(
+    import.meta.env.VITE_SUPABASE_URL &&
+      (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
+  );
+}
+
+/**
+ * Verifies that `public.memories` exists in Supabase (i.e. supabase/schema.sql has been run).
+ */
+export async function checkSupabaseSchemaReady(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      try {
+        const sb = getClient();
+        const { error } = await sb.from('memories').select('id').limit(1);
+        return !error;
+      } catch {
+        return false;
+      }
+    })();
+  }
+  return schemaReadyPromise;
 }
 
 function getClient(): SupabaseClient {

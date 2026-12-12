@@ -140,3 +140,8 @@ drop policy if exists "Public upload college-memories" on storage.objects;
 create policy "Public upload college-memories"
   on storage.objects for insert
   with check (bucket_id = 'college-memories');
+
+drop policy if exists "Public update college-memories" on storage.objects;
+create policy "Public update college-memories"
+  on storage.objects for update
+  using (bucket_id = 'college-memories');

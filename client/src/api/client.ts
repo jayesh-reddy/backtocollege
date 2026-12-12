@@ -1,6 +1,11 @@
 import type { FeedbackComment, MemoryItem, Reactions, UploaderChapter } from '../types/memory';
 import { offlineStore } from './offlineStore';
-import { isSupabaseConfigured, supabaseStore } from './supabaseStore';
+import {
+  checkSupabaseSchemaReady,
+  isSupabaseConfigured,
+  isSupabaseExplicitlyConfigured,
+  supabaseStore,
+} from './supabaseStore';
 
 const VISITOR_STORAGE_KEY = 'btc_visitor_id';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
@@ -11,22 +16,39 @@ let resolvedTransportPromise: Promise<SyncTransport> | null = null;
 
 /**
  * Determines which persistence transport is active:
- * 1. Remote or local Express API server (`VITE_API_BASE_URL` or `/api/health`)
- * 2. Direct Supabase PostgreSQL + Storage (`VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`) — works on GitHub Pages across all devices!
- * 3. Browser IndexedDB fallback (single-device demo mode when no cloud backend is configured)
+ * 1. Remote or local Express API server (`VITE_API_BASE_URL` or `/api/health` on localhost)
+ * 2. Direct Supabase PostgreSQL + Storage (when configured & schema.sql tables exist — works across all devices on GitHub Pages!)
+ * 3. Browser IndexedDB fallback (only if neither backend nor Supabase schema is ready yet)
  */
 export async function resolveTransport(): Promise<SyncTransport> {
   if (API_BASE) return 'api';
-  if (isSupabaseConfigured()) return 'supabase';
+  if (isSupabaseExplicitlyConfigured()) {
+    const ready = await checkSupabaseSchemaReady();
+    return ready ? 'supabase' : 'browser';
+  }
   if (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) {
+    if (isSupabaseConfigured() && (await checkSupabaseSchemaReady())) {
+      return 'supabase';
+    }
     return 'browser';
   }
   if (!resolvedTransportPromise) {
     resolvedTransportPromise = fetch('/api/health', { method: 'GET' })
-      .then((res) =>
-        res.ok && (res.headers.get('content-type') || '').includes('application/json') ? 'api' : 'browser'
-      )
-      .catch(() => 'browser');
+      .then(async (res) => {
+        if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+          return 'api';
+        }
+        if (isSupabaseConfigured() && (await checkSupabaseSchemaReady())) {
+          return 'supabase';
+        }
+        return 'browser';
+      })
+      .catch(async () => {
+        if (isSupabaseConfigured() && (await checkSupabaseSchemaReady())) {
+          return 'supabase';
+        }
+        return 'browser';
+      });
   }
   return resolvedTransportPromise;
 }

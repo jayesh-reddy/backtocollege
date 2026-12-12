@@ -216,9 +216,8 @@ export function UploadModal({ onClose, onUploadComplete }: UploadModalProps) {
               <>
                 <HardDrive className="h-3.5 w-3.5 shrink-0" />
                 <span>
-                  Browser-only storage active (visible on this device). Configure{' '}
-                  <code className="font-mono">VITE_SUPABASE_URL</code> &{' '}
-                  <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in GitHub Repo Variables to sync across all devices.
+                  Browser-only mode active (this device only). Run{' '}
+                  <code className="font-mono">supabase/schema.sql</code> in your Supabase SQL Editor to sync across all devices.
                 </span>
               </>
             ) : (
