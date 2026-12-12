@@ -1,8 +1,8 @@
 -- ==============================================================================
 -- Back to COLLEGE — Scalable PostgreSQL + Supabase Storage Schema
 -- ==============================================================================
--- Run this in Supabase SQL Editor (or any PostgreSQL 15+ database) when
--- deploying with DB_MODE=postgres and STORAGE_MODE=supabase (or s3).
+-- Run this entire script in the Supabase SQL Editor to enable multi-device
+-- shared storage and database sync (even directly from GitHub Pages).
 
 create extension if not exists "pgcrypto";
 
@@ -69,7 +69,74 @@ create table if not exists public.saved_memories (
   primary key (visitor_id, memory_id)
 );
 
--- 5. Storage Bucket Setup (for Supabase Storage)
+-- 5. Atomic reaction increment RPC for browser/serverless clients
+create or replace function public.increment_memory_reaction(
+  p_memory_id uuid,
+  p_reaction_type text
+)
+returns void
+language plpgsql
+security definer
+as $$
+begin
+  if p_reaction_type not in ('heart', 'laugh', 'nostalgic') then
+    raise exception 'Invalid reaction type';
+  end if;
+
+  insert into public.memory_reactions (memory_id, reaction_type, count)
+  values (p_memory_id, p_reaction_type, 1)
+  on conflict (memory_id, reaction_type)
+  do update set count = public.memory_reactions.count + 1;
+end;
+$$;
+
+grant execute on function public.increment_memory_reaction(uuid, text) to anon, authenticated;
+
+-- 6. Enable Row Level Security (RLS) with public archive policies
+alter table public.uploaders enable row level security;
+alter table public.memories enable row level security;
+alter table public.memory_feedback enable row level security;
+alter table public.memory_reactions enable row level security;
+alter table public.saved_memories enable row level security;
+
+drop policy if exists "Public read uploaders" on public.uploaders;
+create policy "Public read uploaders" on public.uploaders for select using (true);
+drop policy if exists "Public insert uploaders" on public.uploaders;
+create policy "Public insert uploaders" on public.uploaders for insert with check (true);
+drop policy if exists "Public update uploaders" on public.uploaders;
+create policy "Public update uploaders" on public.uploaders for update using (true);
+
+drop policy if exists "Public read memories" on public.memories;
+create policy "Public read memories" on public.memories for select using (true);
+drop policy if exists "Public insert memories" on public.memories;
+create policy "Public insert memories" on public.memories for insert with check (true);
+
+drop policy if exists "Public read feedback" on public.memory_feedback;
+create policy "Public read feedback" on public.memory_feedback for select using (true);
+drop policy if exists "Public insert feedback" on public.memory_feedback;
+create policy "Public insert feedback" on public.memory_feedback for insert with check (true);
+
+drop policy if exists "Public read reactions" on public.memory_reactions;
+create policy "Public read reactions" on public.memory_reactions for select using (true);
+
+drop policy if exists "Public read saved" on public.saved_memories;
+create policy "Public read saved" on public.saved_memories for select using (true);
+drop policy if exists "Public insert saved" on public.saved_memories;
+create policy "Public insert saved" on public.saved_memories for insert with check (true);
+drop policy if exists "Public delete saved" on public.saved_memories;
+create policy "Public delete saved" on public.saved_memories for delete using (true);
+
+-- 7. Public Storage Bucket & Policies for original high-res media + thumbnails
 insert into storage.buckets (id, name, public)
 values ('college-memories', 'college-memories', true)
 on conflict (id) do nothing;
+
+drop policy if exists "Public view college-memories" on storage.objects;
+create policy "Public view college-memories"
+  on storage.objects for select
+  using (bucket_id = 'college-memories');
+
+drop policy if exists "Public upload college-memories" on storage.objects;
+create policy "Public upload college-memories"
+  on storage.objects for insert
+  with check (bucket_id = 'college-memories');

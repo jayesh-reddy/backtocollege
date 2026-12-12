@@ -56,17 +56,17 @@ Requires **Node.js 22.5+** (tested on Node 24) and npm.
 
 Copy `.env.example` to `.env` in `server/.env` (or root `.env`) to switch from local storage to cloud infrastructure:
 
-### Option A: Supabase (PostgreSQL + Supabase Storage)
-1. Create a Supabase project and execute `supabase/schema.sql` in the **SQL Editor**.
-2. Set in `.env`:
-   ```env
-   DB_MODE=postgres
-   STORAGE_MODE=supabase
-   DATABASE_URL=postgresql://postgres:...@db.<project>.supabase.co:5432/postgres
-   SUPABASE_URL=https://<project>.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   SUPABASE_STORAGE_BUCKET=college-memories
-   ```
+### Option A: Supabase (PostgreSQL + Supabase Storage — Recommended for GitHub Pages Multi-Device Sync)
+This lets `https://jayesh-reddy.github.io/backtocollege/` sync all uploaded photos, videos, comments, and reactions across **every device** directly from GitHub Pages without running a separate backend server:
+
+1. Create a free [Supabase](https://supabase.com) project and run `supabase/schema.sql` in the **SQL Editor** (creates tables, public RLS policies, reaction RPC, and `college-memories` bucket).
+2. In your GitHub repo **Settings → Secrets and variables → Actions → Variables**, add:
+   - `VITE_SUPABASE_URL` = your Supabase Project URL (`https://<project>.supabase.co`)
+   - `VITE_SUPABASE_ANON_KEY` = your Supabase `anon` public key
+   - `VITE_SUPABASE_STORAGE_BUCKET` = `college-memories`
+3. Re-run the **Deploy Back to COLLEGE to GitHub Pages** workflow (or push a commit to `main`). All uploads from any phone or computer will immediately appear on every device!
+
+*(If running the Express server locally with Supabase, also set `DB_MODE=postgres`, `STORAGE_MODE=supabase`, `DATABASE_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env`.)*
 
 ### Option B: AWS S3 / Cloudflare R2 + PostgreSQL
 1. Run `supabase/schema.sql` on your PostgreSQL database.

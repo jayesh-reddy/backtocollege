@@ -1,8 +1,10 @@
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
 import {
   CheckCircle2,
+  Cloud,
   Film,
+  HardDrive,
   Image as ImageIcon,
   Loader2,
   Trash2,
@@ -10,7 +12,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { uploadMemoryWithProgress } from '../../api/client';
+import { resolveTransport, uploadMemoryWithProgress, type SyncTransport } from '../../api/client';
 import { extractMediaThumbnail } from '../../utils/mediaThumb';
 import type { MemoryItem } from '../../types/memory';
 
@@ -51,7 +53,12 @@ export function UploadModal({ onClose, onUploadComplete }: UploadModalProps) {
   const [queue, setQueue] = useState<QueuedFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [transport, setTransport] = useState<SyncTransport | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void resolveTransport().then(setTransport);
+  }, []);
 
   const handleVerifyIdentity = (e: FormEvent) => {
     e.preventDefault();
@@ -196,6 +203,32 @@ export function UploadModal({ onClose, onUploadComplete }: UploadModalProps) {
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {transport && (
+          <div
+            className={`flex items-center gap-2 border-b border-white/10 px-6 py-2 text-[11px] ${
+              transport === 'browser'
+                ? 'bg-amber-500/10 text-amber-200'
+                : 'bg-emerald-500/10 text-emerald-200'
+            }`}
+          >
+            {transport === 'browser' ? (
+              <>
+                <HardDrive className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Browser-only storage active (visible on this device). Configure{' '}
+                  <code className="font-mono">VITE_SUPABASE_URL</code> &{' '}
+                  <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in GitHub Repo Variables to sync across all devices.
+                </span>
+              </>
+            ) : (
+              <>
+                <Cloud className="h-3.5 w-3.5 shrink-0" />
+                <span>Cloud sync active — uploaded photos & videos will be visible to everyone on all devices.</span>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Step 1: Uploader Identification */}
         {step === 'identify' ? (

@@ -1,28 +1,34 @@
 import type { FeedbackComment, MemoryItem, Reactions, UploaderChapter } from '../types/memory';
 import { offlineStore } from './offlineStore';
+import { isSupabaseConfigured, supabaseStore } from './supabaseStore';
 
 const VISITOR_STORAGE_KEY = 'btc_visitor_id';
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
-let backendAvailablePromise: Promise<boolean> | null = null;
+export type SyncTransport = 'api' | 'supabase' | 'browser';
+
+let resolvedTransportPromise: Promise<SyncTransport> | null = null;
 
 /**
- * Determines whether a live backend API is available.
- * - If VITE_API_BASE_URL is configured, always uses the remote backend.
- * - On github.io static hosting without VITE_API_BASE_URL, uses browser IndexedDB mode cleanly.
- * - On localhost / self-hosted servers, checks /api/health once.
+ * Determines which persistence transport is active:
+ * 1. Remote or local Express API server (`VITE_API_BASE_URL` or `/api/health`)
+ * 2. Direct Supabase PostgreSQL + Storage (`VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`) — works on GitHub Pages across all devices!
+ * 3. Browser IndexedDB fallback (single-device demo mode when no cloud backend is configured)
  */
-async function isBackendAvailable(): Promise<boolean> {
-  if (API_BASE) return true;
+export async function resolveTransport(): Promise<SyncTransport> {
+  if (API_BASE) return 'api';
+  if (isSupabaseConfigured()) return 'supabase';
   if (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) {
-    return false;
+    return 'browser';
   }
-  if (!backendAvailablePromise) {
-    backendAvailablePromise = fetch('/api/health', { method: 'GET' })
-      .then((res) => res.ok && (res.headers.get('content-type') || '').includes('application/json'))
-      .catch(() => false);
+  if (!resolvedTransportPromise) {
+    resolvedTransportPromise = fetch('/api/health', { method: 'GET' })
+      .then((res) =>
+        res.ok && (res.headers.get('content-type') || '').includes('application/json') ? 'api' : 'browser'
+      )
+      .catch(() => 'browser');
   }
-  return backendAvailablePromise;
+  return resolvedTransportPromise;
 }
 
 export function getVisitorId(): string {
@@ -62,11 +68,18 @@ export async function fetchMemories(params: {
   page?: number;
   limit?: number;
 }): Promise<{ items: MemoryItem[]; total: number; page: number; limit: number; hasMore: boolean }> {
-  if (!(await isBackendAvailable())) {
+  const transport = await resolveTransport();
+  if (transport === 'supabase') {
+    const showcase = await supabaseStore.fetchUploadersShowcase(params);
+    const items = showcase.uploaders.flatMap((u) => u.memories);
+    return { items, total: items.length, page: 1, limit: items.length || 48, hasMore: false };
+  }
+  if (transport === 'browser') {
     const showcase = await offlineStore.fetchUploadersShowcase(params);
     const items = showcase.uploaders.flatMap((u) => u.memories);
     return { items, total: items.length, page: 1, limit: items.length || 48, hasMore: false };
   }
+
   const qs = new URLSearchParams();
   if (params.registerNumber) qs.set('registerNumber', params.registerNumber);
   if (params.search) qs.set('search', params.search);
@@ -79,9 +92,9 @@ export async function fetchMemories(params: {
 }
 
 export async function fetchFilterOptions(): Promise<{ batches: string[]; eventTags: string[] }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.fetchFilterOptions();
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.fetchFilterOptions();
+  if (transport === 'browser') return offlineStore.fetchFilterOptions();
   return fetchJson('/api/memories/filters');
 }
 
@@ -92,9 +105,10 @@ export async function fetchUploadersShowcase(params: {
   batch?: string;
   eventTag?: string;
 }): Promise<{ uploaders: UploaderChapter[]; totalUploaders: number; totalMemories: number }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.fetchUploadersShowcase(params);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.fetchUploadersShowcase(params);
+  if (transport === 'browser') return offlineStore.fetchUploadersShowcase(params);
+
   const qs = new URLSearchParams();
   if (params.registerNumber) qs.set('registerNumber', params.registerNumber);
   if (params.search) qs.set('search', params.search);
@@ -105,32 +119,32 @@ export async function fetchUploadersShowcase(params: {
 }
 
 export async function lookupUploaderByRegisterNumber(registerNumber: string): Promise<{ uploader: UploaderChapter }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.lookupUploaderByRegisterNumber(registerNumber);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.lookupUploaderByRegisterNumber(registerNumber);
+  if (transport === 'browser') return offlineStore.lookupUploaderByRegisterNumber(registerNumber);
   return fetchJson(`/api/uploaders/${encodeURIComponent(registerNumber.trim().toUpperCase())}`);
 }
 
 export async function fetchSavedMemories(): Promise<{ items: MemoryItem[]; ids: string[] }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.fetchSavedMemories();
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.fetchSavedMemories(getVisitorId());
+  if (transport === 'browser') return offlineStore.fetchSavedMemories();
   return fetchJson('/api/memories/saved');
 }
 
 export async function toggleSaveMemory(memoryId: string): Promise<{ memoryId: string; saved: boolean }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.toggleSaveMemory(memoryId);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.toggleSaveMemory(getVisitorId(), memoryId);
+  if (transport === 'browser') return offlineStore.toggleSaveMemory(memoryId);
   return fetchJson(`/api/memories/${memoryId}/save`, { method: 'POST' });
 }
 
 export async function fetchMemoryFeedback(
   memoryId: string
 ): Promise<{ memoryId: string; reactions: Reactions; comments: FeedbackComment[] }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.fetchMemoryFeedback(memoryId);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.fetchMemoryFeedback(memoryId);
+  if (transport === 'browser') return offlineStore.fetchMemoryFeedback(memoryId);
   return fetchJson(`/api/memories/${memoryId}/feedback`);
 }
 
@@ -138,9 +152,9 @@ export async function postMemoryFeedback(
   memoryId: string,
   payload: { authorName: string; comment: string }
 ): Promise<{ feedback: FeedbackComment }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.postMemoryFeedback(memoryId, payload);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.postMemoryFeedback(memoryId, payload);
+  if (transport === 'browser') return offlineStore.postMemoryFeedback(memoryId, payload);
   return fetchJson(`/api/memories/${memoryId}/feedback`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -152,9 +166,9 @@ export async function reactToMemory(
   memoryId: string,
   reactionType: 'heart' | 'laugh' | 'nostalgic'
 ): Promise<{ memoryId: string; reactions: Reactions }> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.reactToMemory(memoryId, reactionType);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.reactToMemory(memoryId, reactionType);
+  if (transport === 'browser') return offlineStore.reactToMemory(memoryId, reactionType);
   return fetchJson(`/api/memories/${memoryId}/react`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -177,15 +191,16 @@ export interface UploadFilePayload {
 }
 
 /**
- * Upload a single memory file with real XHR progress tracking (or IndexedDB in static mode).
+ * Upload a single memory file with real XHR progress tracking across Express API,
+ * direct Supabase Cloud Storage, or browser IndexedDB.
  */
 export async function uploadMemoryWithProgress(
   payload: UploadFilePayload,
   onProgress: (percent: number) => void
 ): Promise<MemoryItem> {
-  if (!(await isBackendAvailable())) {
-    return offlineStore.uploadMemory(payload, onProgress);
-  }
+  const transport = await resolveTransport();
+  if (transport === 'supabase') return supabaseStore.uploadMemory(payload, onProgress);
+  if (transport === 'browser') return offlineStore.uploadMemory(payload, onProgress);
 
   return new Promise((resolve, reject) => {
     const formData = new FormData();
