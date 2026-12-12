@@ -1,17 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Cloud, HardDrive, Search, Sparkles, Upload } from 'lucide-react';
-import type { SyncTransport } from '../../api/client';
+import { ArrowRight, Search, Sparkles, Upload } from 'lucide-react';
 
 interface EntryOverlayProps {
   totalMemories: number;
   totalUploaders: number;
   lookupError: string | null;
-  transport: SyncTransport | null;
   onEnterMemories: () => void;
   onLookupRegisterNumber: (regNo: string) => void;
   onOpenUpload: () => void;
-  onOpenCloudSetup: () => void;
 }
 
 /**
@@ -22,11 +19,9 @@ export function EntryOverlay({
   totalMemories,
   totalUploaders,
   lookupError,
-  transport,
   onEnterMemories,
   onLookupRegisterNumber,
   onOpenUpload,
-  onOpenCloudSetup,
 }: EntryOverlayProps) {
   const [regInput, setRegInput] = useState('');
 
@@ -53,30 +48,13 @@ export function EntryOverlay({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {transport && (
-            <button
-              type="button"
-              onClick={onOpenCloudSetup}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold backdrop-blur-md transition ${
-                transport === 'browser'
-                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
-                  : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-              }`}
-            >
-              {transport === 'browser' ? <HardDrive className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}
-              <span>{transport === 'browser' ? 'Enable Multi-Device Sync' : 'Cloud Synced'}</span>
-            </button>
-          )}
-
-          <button
-            onClick={onOpenUpload}
-            className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 px-4 py-2 text-xs font-semibold text-amber-200 backdrop-blur-md transition hover:bg-amber-400/25"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Upload Memories</span>
-          </button>
-        </div>
+        <button
+          onClick={onOpenUpload}
+          className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 px-4 py-2 text-xs font-semibold text-amber-200 backdrop-blur-md transition hover:bg-amber-400/25"
+        >
+          <Upload className="h-3.5 w-3.5" />
+          <span>Upload Memories</span>
+        </button>
       </div>
 
       {/* Bottom Interactive Entry Controls (leaves center 3D "Back to COLLEGE" title unobstructed!) */}

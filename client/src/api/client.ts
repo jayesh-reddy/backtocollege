@@ -20,12 +20,6 @@ let resolvedTransportPromise: Promise<SyncTransport> | null = null;
  * 2. Direct Supabase PostgreSQL + Storage (when configured & schema.sql tables exist — works across all devices on GitHub Pages!)
  * 3. Browser IndexedDB fallback (only if neither backend nor Supabase schema is ready yet)
  */
-export async function refreshTransport(): Promise<SyncTransport> {
-  resolvedTransportPromise = null;
-  await checkSupabaseSchemaReady(true);
-  return resolveTransport();
-}
-
 export async function resolveTransport(): Promise<SyncTransport> {
   if (API_BASE) return 'api';
   if (isSupabaseExplicitlyConfigured()) {

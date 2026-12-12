@@ -28,9 +28,8 @@ export function isSupabaseExplicitlyConfigured(): boolean {
 /**
  * Verifies that `public.memories` exists in Supabase (i.e. supabase/schema.sql has been run).
  */
-export async function checkSupabaseSchemaReady(forceRefresh = false): Promise<boolean> {
+export async function checkSupabaseSchemaReady(): Promise<boolean> {
   if (!isSupabaseConfigured()) return false;
-  if (forceRefresh) schemaReadyPromise = null;
   if (!schemaReadyPromise) {
     schemaReadyPromise = (async () => {
       try {
@@ -145,9 +144,7 @@ function uploadBlobWithXhr(key: string, blob: Blob, contentType: string, onProgr
     const xhr = new XMLHttpRequest();
     xhr.open('POST', endpoint);
     xhr.setRequestHeader('apikey', SUPABASE_ANON_KEY);
-    if (SUPABASE_ANON_KEY.startsWith('eyJ')) {
-      xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON_KEY}`);
-    }
+    xhr.setRequestHeader('Authorization', `Bearer ${SUPABASE_ANON_KEY}`);
     xhr.setRequestHeader('x-upsert', 'true');
     xhr.setRequestHeader('Content-Type', contentType || 'application/octet-stream');
 

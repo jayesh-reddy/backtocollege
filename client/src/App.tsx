@@ -5,9 +5,7 @@ import {
   fetchSavedMemories,
   fetchUploadersShowcase,
   lookupUploaderByRegisterNumber,
-  resolveTransport,
   toggleSaveMemory,
-  type SyncTransport,
 } from './api/client';
 import type { CameraMode, MemoryFilters, MemoryItem, Reactions, SceneStage, UploaderChapter } from './types/memory';
 import { BackToCollegeCanvas } from './components/scene/BackToCollegeCanvas';
@@ -17,7 +15,6 @@ import { ShowcaseControls } from './components/ui/ShowcaseControls';
 import { UploadModal } from './components/ui/UploadModal';
 import { LightboxModal } from './components/ui/LightboxModal';
 import { SavedDrawer } from './components/ui/SavedDrawer';
-import { CloudSyncModal } from './components/ui/CloudSyncModal';
 import { ambientAudio } from './utils/ambientAudio';
 
 const EMPTY_FILTERS: MemoryFilters = {
@@ -44,8 +41,6 @@ export default function App() {
   const [lightboxMemory, setLightboxMemory] = useState<MemoryItem | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isSavedOpen, setIsSavedOpen] = useState(false);
-  const [isCloudSetupOpen, setIsCloudSetupOpen] = useState(false);
-  const [transport, setTransport] = useState<SyncTransport | null>(null);
   const [savedItems, setSavedItems] = useState<MemoryItem[]>([]);
   const [isMusicOn, setIsMusicOn] = useState(false);
 
@@ -78,7 +73,6 @@ export default function App() {
 
   useEffect(() => {
     void loadSaved();
-    void resolveTransport().then(setTransport);
   }, [loadSaved]);
 
   const flatMemories = useMemo(() => {
@@ -226,7 +220,7 @@ export default function App() {
         allMemories={flatMemories}
         activeMemoryIndex={activeMemoryIndex}
         isAutoPlaying={isAutoPlaying}
-        isModalOpen={Boolean(lightboxMemory || isUploadOpen || isSavedOpen || isCloudSetupOpen)}
+        isModalOpen={Boolean(lightboxMemory || isUploadOpen || isSavedOpen)}
         savedIds={savedIds}
         onReachGallery={() => setStage('gallery')}
         onAdvanceMemory={() =>
@@ -247,11 +241,9 @@ export default function App() {
             totalMemories={flatMemories.length}
             totalUploaders={uploaders.length}
             lookupError={lookupError}
-            transport={transport}
             onEnterMemories={handleEnterMemories}
             onLookupRegisterNumber={handleLookupRegisterNumber}
             onOpenUpload={() => setIsUploadOpen(true)}
-            onOpenCloudSetup={() => setIsCloudSetupOpen(true)}
           />
         )}
       </AnimatePresence>
@@ -267,7 +259,6 @@ export default function App() {
             savedCount={savedItems.length}
             isMusicOn={isMusicOn}
             studentModeRegNo={studentModeRegNo}
-            transport={transport}
             onChangeCameraMode={(m) => setCameraMode(m)}
             onUpdateFilters={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
             onLookupRegisterNumber={handleLookupRegisterNumber}
@@ -275,7 +266,6 @@ export default function App() {
             onOpenSaved={() => setIsSavedOpen(true)}
             onToggleMusic={handleToggleMusic}
             onOpenUpload={() => setIsUploadOpen(true)}
-            onOpenCloudSetup={() => setIsCloudSetupOpen(true)}
             onReturnToPortal={() => setStage('entry')}
           />
 
@@ -386,21 +376,6 @@ export default function App() {
               setLightboxMemory(m);
             }}
             onRemoveSaved={handleToggleSave}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Multi-Device Cloud Sync Setup Helper */}
-      <AnimatePresence>
-        {isCloudSetupOpen && (
-          <CloudSyncModal
-            transport={transport || 'browser'}
-            onClose={() => setIsCloudSetupOpen(false)}
-            onConnected={(next) => {
-              setTransport(next);
-              void loadGalleryData(filters);
-              void loadSaved();
-            }}
           />
         )}
       </AnimatePresence>

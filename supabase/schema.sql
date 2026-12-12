@@ -129,26 +129,19 @@ create policy "Public delete saved" on public.saved_memories for delete using (t
 -- 7. Public Storage Bucket & Policies for original high-res media + thumbnails
 insert into storage.buckets (id, name, public)
 values ('college-memories', 'college-memories', true)
-on conflict (id) do update set public = true;
+on conflict (id) do nothing;
 
-do $$
-begin
-  drop policy if exists "Public view college-memories" on storage.objects;
-  create policy "Public view college-memories"
-    on storage.objects for select
-    using (bucket_id = 'college-memories');
+drop policy if exists "Public view college-memories" on storage.objects;
+create policy "Public view college-memories"
+  on storage.objects for select
+  using (bucket_id = 'college-memories');
 
-  drop policy if exists "Public upload college-memories" on storage.objects;
-  create policy "Public upload college-memories"
-    on storage.objects for insert
-    with check (bucket_id = 'college-memories');
+drop policy if exists "Public upload college-memories" on storage.objects;
+create policy "Public upload college-memories"
+  on storage.objects for insert
+  with check (bucket_id = 'college-memories');
 
-  drop policy if exists "Public update college-memories" on storage.objects;
-  create policy "Public update college-memories"
-    on storage.objects for update
-    using (bucket_id = 'college-memories');
-exception
-  when insufficient_privilege then
-    raise notice 'Skipped storage.objects policy creation due to privilege level; configure bucket policies in Storage UI if needed.';
-end
-$$;
+drop policy if exists "Public update college-memories" on storage.objects;
+create policy "Public update college-memories"
+  on storage.objects for update
+  using (bucket_id = 'college-memories');
